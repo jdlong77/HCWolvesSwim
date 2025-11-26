@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hammond Central Swim Records</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.0/papaparse.min.js"></script>
+    <style>
+        :root {
+            --primary: #003087; /* Hammond Central Blue (Estimated) */
+            --secondary: #C8102E; /* Accent Red */
+            --bg: #f4f7f6;
+            --text: #333;
+        }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background-color: var(--bg); color: var(--text); margin: 0; padding: 0; }
+        
+        /* Header Section */
+        header { background: var(--primary); color: white; padding: 20px; text-align: center; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        h1 { margin: 0; font-size: 24px; letter-spacing: 1px; }
+        p { margin: 5px 0 0; opacity: 0.9; font-size: 14px; }
+
+        /* Controls */
+        .controls { padding: 15px; display: flex; gap: 10px; justify-content: center; max-width: 600px; margin: 0 auto; }
+        input { padding: 12px; border-radius: 8px; border: 1px solid #ddd; width: 100%; font-size: 16px; }
+
+        /* Grid Layout */
+        .container { max-width: 800px; margin: 0 auto; padding: 10px; display: grid; gap: 15px; }
+        
+        /* Card Styling */
+        .card { background: white; border-radius: 12px; padding: 16px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); border-left: 5px solid var(--primary); transition: transform 0.2s; }
+        .card:hover { transform: translateY(-2px); box-shadow: 0 5px 15px rgba(0,0,0,0.1); }
+        .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+        .event-title { font-weight: 800; font-size: 1.1em; color: var(--primary); }
+        .record-type { background: #eee; padding: 4px 8px; border-radius: 4px; font-size: 0.75em; text-transform: uppercase; font-weight: bold; color: #666; }
+        
+        .data-row { display: flex; justify-content: space-between; margin-top: 8px; border-top: 1px solid #eee; padding-top: 8px; }
+        .label { font-size: 0.85em; color: #888; text-transform: uppercase; }
+        .value { font-weight: 600; font-size: 1.1em; }
+        .name { color: #555; font-style: italic; font-size: 0.9em; }
+
+        /* Loading Spinner */
+        #loader { text-align: center; padding: 50px; color: #888; }
+        
+        /* Responsive */
+        @media (min-width: 600px) {
+            .container { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>Hammond Central</h1>
+    <p>Swimming & Diving Records</p>
+</header>
+
+<div class="controls">
+    <input type="text" id="searchInput" placeholder="Search event, swimmer, or year..." onkeyup="filterData()">
+</div>
+
+<div id="loader">Loading latest records...</div>
+<div class="container" id="app"></div>
+
+<script>
+    // YOUR GOOGLE SHEET LINK (Converted to CSV format automatically)
+    // I replaced '/pubhtml' with '/pub?output=csv'
+    const sheetURL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSXc8QKHzrbuj8PrBqle2u-ot3QTbEBDtji5RrfS8jhRICm4bXtpKX9GHelCyZdV4GZDfLuuf7CeCr-/pub?gid=0&single=true&output=csv";
+
+    let allData = [];
+
+    function init() {
+        Papa.parse(sheetURL, {
+            download: true,
+            header: false, // We will manually detect headers
+            complete: function(results) {
+                const rows = results.data;
+                processData(rows);
+            },
+            error: function(err) {
+                document.getElementById('loader').innerText = "Error loading data. Please check the sheet link.";
+            }
+        });
+    }
+
+    function processData(rows) {
+        const container = document.getElementById('app');
+        const loader = document.getElementById('loader');
+        container.innerHTML = '';
+        loader.style.display = 'none';
+
+        // SIMPLE PARSER logic:
+        // We assume Row 1 (index 0) might be a Title, Row 2 (index 1) has Headers like "Event", "Name", "Time"
+        // Adjust 'startIndex' if the sheet has many title rows.
+        let startIndex = 1; 
+        
+        // This loop skips empty rows and builds the cards
+        for (let i = startIndex; i < rows.length; i++) {
+            const row = rows[i];
+            
+            // Basic validation: ensure row has data
+            if (row.length < 2 || !row[0]) continue;
+
+            // This creates a generic card for every row
+            // We map columns based on standard layouts. You can edit the indices [0], [1], etc below.
+            // Assuming: Col A = Event, Col B = Info/Name, Col C = Time/Score
+            
+            const eventName = row[0]; // First Column
+            const details = row.slice(1).join(" | "); // All other columns joined
+
+            // Create HTML Element
+            const card = document.createElement('div');
+            card.className = 'card';
+            card.innerHTML = `
+                <div class="card-header">
+                    <span class="event-title">${eventName}</span>
+                </div>
+                <div class="data-row" style="display:block;">
+                    <div class="value">${details}</div>
+                </div>
+            `;
+            container.appendChild(card);
+            allData.push({ element: card, text: (eventName + " " + details).toLowerCase() });
+        }
+    }
+
+    // Search Filter Logic
+    function filterData() {
+        const query = document.getElementById('searchInput').value.toLowerCase();
+        allData.forEach(item => {
+            if (item.text.includes(query)) {
+                item.element.style.display = "block";
+            } else {
+                item.element.style.display = "none";
+            }
+        });
+    }
+
+    // Start
+    init();
+</script>
+
+</body>
+</html>
