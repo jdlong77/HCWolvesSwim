@@ -3,47 +3,56 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Hammond Central Swim Records</title>
+    <title>HC Wolves Swim & Dive Records</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.0/papaparse.min.js"></script>
     <style>
         :root {
-            --primary: #003087; /* Hammond Central Blue (Estimated) */
-            --secondary: #C8102E; /* Accent Red */
-            --bg: #f4f7f6;
+            --hc-blue: #003087; /* Main Team Color */
+            --hc-red: #C8102E;  /* Secondary Team Color */
+            --female-color: #e91e63; /* Pink/Red for Girls */
+            --male-color: #2196f3;   /* Blue for Boys */
+            --bg: #f7f9fc;
             --text: #333;
         }
-        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background-color: var(--bg); color: var(--text); margin: 0; padding: 0; }
+        body { font-family: 'Inter', sans-serif; background-color: var(--bg); color: var(--text); margin: 0; padding-bottom: 30px; }
         
         /* Header Section */
-        header { background: var(--primary); color: white; padding: 20px; text-align: center; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
-        h1 { margin: 0; font-size: 24px; letter-spacing: 1px; }
-        p { margin: 5px 0 0; opacity: 0.9; font-size: 14px; }
+        header { background: white; padding: 25px 20px; text-align: center; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+        h1 { margin: 0; font-size: 26px; color: var(--hc-blue); }
+        p { margin: 5px 0 0; color: #7f8c8d; font-size: 14px; }
 
         /* Controls */
-        .controls { padding: 15px; display: flex; gap: 10px; justify-content: center; max-width: 600px; margin: 0 auto; }
-        input { padding: 12px; border-radius: 8px; border: 1px solid #ddd; width: 100%; font-size: 16px; }
+        .controls { padding: 15px; max-width: 800px; margin: 0 auto; }
+        #searchInput { padding: 12px; border-radius: 8px; border: 1px solid #ddd; width: 100%; font-size: 16px; margin-bottom: 10px; box-sizing: border-box; }
+        .filter-buttons { display: flex; justify-content: center; gap: 10px; margin-bottom: 15px; }
+        .filter-buttons button { background: #eee; border: none; padding: 8px 15px; border-radius: 20px; cursor: pointer; font-weight: 600; transition: background 0.2s, color 0.2s; }
+        .filter-buttons button.active { background: var(--hc-red); color: white; }
 
-        /* Grid Layout */
+        /* Card Layout */
         .container { max-width: 800px; margin: 0 auto; padding: 10px; display: grid; gap: 15px; }
+        .card { background: white; border-radius: 12px; padding: 15px; box-shadow: 0 4px 10px rgba(0,0,0,0.05); }
         
-        /* Card Styling */
-        .card { background: white; border-radius: 12px; padding: 16px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); border-left: 5px solid var(--primary); transition: transform 0.2s; }
-        .card:hover { transform: translateY(-2px); box-shadow: 0 5px 15px rgba(0,0,0,0.1); }
-        .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-        .event-title { font-weight: 800; font-size: 1.1em; color: var(--primary); }
-        .record-type { background: #eee; padding: 4px 8px; border-radius: 4px; font-size: 0.75em; text-transform: uppercase; font-weight: bold; color: #666; }
-        
-        .data-row { display: flex; justify-content: space-between; margin-top: 8px; border-top: 1px solid #eee; padding-top: 8px; }
-        .label { font-size: 0.85em; color: #888; text-transform: uppercase; }
-        .value { font-weight: 600; font-size: 1.1em; }
-        .name { color: #555; font-style: italic; font-size: 0.9em; }
+        /* Gender-Specific Styling */
+        .card.girls { border-left: 6px solid var(--female-color); }
+        .card.boys { border-left: 6px solid var(--male-color); }
 
-        /* Loading Spinner */
+        .event-title { font-weight: 800; font-size: 1.2em; margin-bottom: 10px; color: var(--hc-blue); }
+        .card.girls .event-title { color: var(--female-color); }
+        .card.boys .event-title { color: var(--male-color); }
+
+        .data-row { display: flex; justify-content: space-between; align-items: flex-end; padding: 5px 0; border-top: 1px dashed #eee; }
+        .data-row:first-of-type { border-top: none; }
+
+        .time-value { font-weight: 900; font-size: 1.6em; color: #333; }
+        .details { text-align: right; }
+        .name { font-weight: 600; font-size: 1em; color: #555; }
+        .year { font-size: 0.8em; color: #888; margin-top: 2px; }
+
+        /* Loader */
         #loader { text-align: center; padding: 50px; color: #888; }
         
-        /* Responsive */
         @media (min-width: 600px) {
-            .container { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+            .container { grid-template-columns: repeat(auto-fill, minmax(350px, 1fr)); }
         }
     </style>
 </head>
@@ -51,33 +60,52 @@
 
 <header>
     <h1>Hammond Central</h1>
-    <p>Swimming & Diving Records</p>
+    <p>Wolves Swim & Dive Records</p>
 </header>
 
 <div class="controls">
-    <input type="text" id="searchInput" placeholder="Search event, swimmer, or year..." onkeyup="filterData()">
+    <div class="filter-buttons">
+        <button id="filter-all" class="active" onclick="filterData('All')">All Records</button>
+        <button id="filter-boys" onclick="filterData('Boys')">Boys</button>
+        <button id="filter-girls" onclick="filterData('Girls')">Girls</button>
+    </div>
+    <input type="text" id="searchInput" placeholder="Search event, swimmer, name, or time..." onkeyup="filterData(window.currentFilter)">
 </div>
 
 <div id="loader">Loading latest records...</div>
 <div class="container" id="app"></div>
 
 <script>
-    // YOUR GOOGLE SHEET LINK (Converted to CSV format automatically)
-    // I replaced '/pubhtml' with '/pub?output=csv'
+    // --- IMPORTANT: CUSTOMIZE THIS URL TO YOUR PUBLISHED CSV LINK ---
     const sheetURL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSXc8QKHzrbuj8PrBqle2u-ot3QTbEBDtji5RrfS8jhRICm4bXtpKX9GHelCyZdV4GZDfLuuf7CeCr-/pub?gid=0&single=true&output=csv";
+    
+    // --- DATA COLUMN MAPPING ---
+    // Change these numbers if the data is not showing up correctly.
+    // Index 0 is the first column (A).
+    const COL = {
+        EVENT_NAME: 0,
+        GIRLS_TIME: 1,
+        GIRLS_SWIMMER: 2,
+        GIRLS_YEAR: 3,
+        BOYS_TIME: 4,
+        BOYS_SWIMMER: 5,
+        BOYS_YEAR: 6
+        // Note: I assumed the sheet starts with Event Name in A (0) and then the Girls' set of data, followed by the Boys' set of data.
+    };
 
     let allData = [];
+    window.currentFilter = 'All';
 
     function init() {
         Papa.parse(sheetURL, {
             download: true,
-            header: false, // We will manually detect headers
+            header: false,
             complete: function(results) {
                 const rows = results.data;
                 processData(rows);
             },
             error: function(err) {
-                document.getElementById('loader').innerText = "Error loading data. Please check the sheet link.";
+                document.getElementById('loader').innerText = "Error loading data. Please check the sheet link and ensure it's published to CSV.";
             }
         });
     }
@@ -88,54 +116,84 @@
         container.innerHTML = '';
         loader.style.display = 'none';
 
-        // SIMPLE PARSER logic:
-        // We assume Row 1 (index 0) might be a Title, Row 2 (index 1) has Headers like "Event", "Name", "Time"
-        // Adjust 'startIndex' if the sheet has many title rows.
+        // Start processing after the header row (Assuming row 2 is the first record)
         let startIndex = 1; 
-        
-        // This loop skips empty rows and builds the cards
+
         for (let i = startIndex; i < rows.length; i++) {
             const row = rows[i];
             
-            // Basic validation: ensure row has data
-            if (row.length < 2 || !row[0]) continue;
+            // Skip rows that look empty
+            if (row.length < COL.BOYS_YEAR || !row[COL.EVENT_NAME]) continue;
 
-            // This creates a generic card for every row
-            // We map columns based on standard layouts. You can edit the indices [0], [1], etc below.
-            // Assuming: Col A = Event, Col B = Info/Name, Col C = Time/Score
-            
-            const eventName = row[0]; // First Column
-            const details = row.slice(1).join(" | "); // All other columns joined
+            const eventName = row[COL.EVENT_NAME];
 
-            // Create HTML Element
-            const card = document.createElement('div');
-            card.className = 'card';
-            card.innerHTML = `
-                <div class="card-header">
-                    <span class="event-title">${eventName}</span>
-                </div>
-                <div class="data-row" style="display:block;">
-                    <div class="value">${details}</div>
-                </div>
-            `;
-            container.appendChild(card);
-            allData.push({ element: card, text: (eventName + " " + details).toLowerCase() });
+            // 1. Generate Girls Card
+            if (row[COL.GIRLS_TIME] && row[COL.GIRLS_TIME].trim() !== '') {
+                createCard(container, eventName, 'Girls', row[COL.GIRLS_TIME], row[COL.GIRLS_SWIMMER], row[COL.GIRLS_YEAR]);
+            }
+
+            // 2. Generate Boys Card
+            if (row[COL.BOYS_TIME] && row[COL.BOYS_TIME].trim() !== '') {
+                createCard(container, eventName, 'Boys', row[COL.BOYS_TIME], row[COL.BOYS_SWIMMER], row[COL.BOYS_YEAR]);
+            }
         }
+        // Apply default filter (All) after loading
+        filterData('All');
     }
 
-    // Search Filter Logic
-    function filterData() {
+    function createCard(container, event, gender, time, swimmer, year) {
+        const card = document.createElement('div');
+        const genderClass = gender.toLowerCase();
+        
+        // Combine all text for easy searching
+        const searchableText = `${event} ${gender} ${time} ${swimmer} ${year}`.toLowerCase();
+
+        card.className = `card ${genderClass}`;
+        card.setAttribute('data-gender', gender);
+        card.setAttribute('data-search', searchableText);
+
+        card.innerHTML = `
+            <div class="event-title">${event}</div>
+            <div class="data-row">
+                <div>Time</div>
+                <div class="time-value">${time}</div>
+            </div>
+            <div class="data-row">
+                <div>Swimmer(s)</div>
+                <div class="details">
+                    <div class="name">${swimmer}</div>
+                    <div class="year">${year}</div>
+                </div>
+            </div>
+        `;
+        container.appendChild(card);
+        allData.push({ element: card, text: searchableText });
+    }
+
+    function filterData(newFilter) {
+        if (newFilter) {
+            window.currentFilter = newFilter;
+        }
+
+        // Update button active state
+        document.querySelectorAll('.filter-buttons button').forEach(btn => btn.classList.remove('active'));
+        document.getElementById(`filter-${window.currentFilter.toLowerCase()}`).classList.add('active');
+
         const query = document.getElementById('searchInput').value.toLowerCase();
-        allData.forEach(item => {
-            if (item.text.includes(query)) {
-                item.element.style.display = "block";
+
+        document.querySelectorAll('.card').forEach(card => {
+            const isGenderMatch = (window.currentFilter === 'All' || card.getAttribute('data-gender') === window.currentFilter);
+            const isSearchMatch = card.getAttribute('data-search').includes(query);
+
+            if (isGenderMatch && isSearchMatch) {
+                card.style.display = "block";
             } else {
-                item.element.style.display = "none";
+                card.style.display = "none";
             }
         });
     }
 
-    // Start
+    // Initialize the app when the page loads
     init();
 </script>
 
